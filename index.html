@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>My Storybook Builder</title>
+
+<!-- ======= Styling ======= -->
+<style>
+  :root{
+    --bg:#0e0f12; --panel:#13151a; --ink:#eef1f7; --muted:#aeb7c7; --border:#242833;
+    --accent:#5fb3ff; --accent-ink:#07131f; --ok:#3ddc97; --ok-ink:#04140d; --warn:#ffd166;
+    --chip:#1a1e27; --chip-b:#2a3140;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,Segoe UI,Roboto,Arial,sans-serif}
+
+  header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--border)}
+  .wrap{max-width:1200px;margin:0 auto;padding:14px 16px}
+  .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .brand{display:flex;align-items:center;gap:10px}
+  .brand img{height:52px;width:52px;object-fit:cover;border-radius:10px;border:1px solid var(--border);display:none}
+  .title{font-weight:900;font-size:20px;letter-spacing:.2px}
+
+  .toolbar{display:grid;grid-template-columns:minmax(260px,420px) 1fr minmax(200px,260px) minmax(200px,260px) minmax(200px,280px) auto auto auto;gap:10px;align-items:start;margin-top:10px}
+  .btn{background:#191d25;color:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 14px;font-weight:800;cursor:pointer;line-height:1;white-space:nowrap}
+  .btn:hover{filter:brightness(1.08)}
+  .btn.primary{background:var(--accent);border-color:transparent;color:var(--accent-ink)}
+  .btn.ok{background:var(--ok);border-color:transparent;color:var(--ok-ink)}
+  .btn.ghost{background:#161a22}
+
+  .input{background:#0e1117;color:#fff;border:1px solid var(--border);border-radius:10px;padding:10px 12px;width:100%}
+  ::placeholder{color:#cfd6e3;opacity:1}
+
+  .hint{color:var(--muted);font-size:13px;margin-top:6px}
+
+  .dropzone{border:2px dashed var(--border);border-radius:12px;padding:12px;background:#0f141c;display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:100%}
+  .dropzone.drag{border-color:var(--accent)}
+  .drop-actions{display:flex;gap:8px;align-items:center}
+  #fileInput{display:none}
+
+  main{max-width:1200px;margin:14px auto;padding:0 16px}
+  .page{display:grid;grid-template-columns:minmax(260px,36%) 1fr;gap:12px;background:#121722;border:1px solid var(--border);border-radius:12px;padding:12px;align-items:stretch;margin-bottom:10px}
+  .page img{width:100%;height:100%;object-fit:contain;background:#000;border-radius:8px}
+  textarea{width:100%;min-height:260px;background:#0e1117;color:#fff;border:1px solid var(--border);border-radius:10px;resize:vertical;padding:12px;font-size:16px;line-height:1.5}
+  .print-text{display:none;width:100%;padding:12px;white-space:pre-wrap;line-height:1.5;font-size:16px}
+
+  .footer{max-width:1200px;margin:20px auto 28px;padding:0 16px;color:var(--muted);text-align:center;font-size:12px}
+
+  /* Word bank modal */
+  .modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);align-items:center;justify-content:center;z-index:50}
+  .card{background:#111520;border:1px solid var(--border);border-radius:14px;padding:14px;max-width:720px;width:92%;max-height:80vh;overflow:auto}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{background:var(--chip);border:1px solid var(--chip-b);color:#fff;border-radius:999px;padding:8px 12px;cursor:pointer;font-size:13px}
+  .chip:hover{filter:brightness(1.12)}
+
+  /* Print stylesheet */
+  @media print{
+    :root{color-scheme:light}
+    @page{size:A4 landscape;margin:10mm}
+    header,.footer,.dropzone,.hint,#bankBtn,#sendBtn,#printBtn,#langBtn,.email-row{display:none !important}
+    body,.page,.print-text,.page *{background:#fff !important;color:#000 !important;-webkit-print-color-adjust:exact !important; print-color-adjust:exact !important}
+    .title-page{display:grid !important;grid-template-columns:60mm 1fr;gap:12mm;align-items:center;page-break-after:always;margin-top:10mm}
+    .title-page .thumb{width:100%;height:120mm;object-fit:contain;background:#fff;border:0}
+    .title-page h1{font-size:28pt;margin:0 0 6mm 0}
+    .title-page h2{font-size:16pt;margin:0}
+    .page{break-inside:avoid;page-break-after:always;border:0;padding:6mm 4mm;grid-template-columns:100mm 1fr}
+    textarea{display:none !important}
+    .print-text{display:block !important;font-size:12pt}
+  }
+.toolbar .dropzone{
+  grid-column: 1 / -1;  /* take the entire row */
+}
+</style>
+</head>
+<body>
+
+<!-- ======= Header / Controls ======= -->
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <img id="brandThumb" alt="Cover thumbnail">
+      <div class="title">📖 My Storybook Builder ✨✍️<i>Created by Panagiotis Domvros, English and Drama Teacher</i>✍️✨</div>
+    </div>
+
+    <div class="toolbar">
+      <!-- Upload box -->
+      <div id="drop" class="dropzone">
+        <div class="drop-actions">
+          <button class="btn" id="browseBtn">Upload images…</button>
+          <input id="fileInput" type="file" accept="image/jpeg,image/png" multiple />
+          <div class="hint" id="dzShort"></div>
+        </div>
+        <div class="hint" id="dzRules"></div>
+      </div>
+
+
+      <input id="titleInput" class="input" type="text" placeholder="Story title…">
+      <input id="studentInput" class="input" type="text" placeholder="Student name…">
+      <div class="email-row"><input id="emailInput" class="input" type="email" placeholder="your email (to receive the PDF)"></div>
+      <button class="btn" id="bankBtn">Word Bank</button>
+      <button class="btn primary" id="printBtn">Print / Save PDF</button>
+      <button class="btn ok" id="sendBtn">Send via Formspree</button>
+      <button class="btn ghost" id="langBtn">Ελληνικά/English</button>
+    </div>
+  </div>
+</header>
+
+<!-- ======= Title page holder for printing/PDF ======= -->
+<div id="printTitlePage" class="title-page" style="display:none;"></div>
+
+<!-- ======= Pages ======= -->
+<main>
+  <div id="pages"></div>
+</main>
+
+<div class="footer">✨ Panagiotis Domvros (pa.domvros@gmail.com), English and Drama Teacher, All Rights Reserved ✨</div>
+
+<!-- ======= Word Bank Modal ======= -->
+<div class="modal" id="bankModal">
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:10px">
+      <strong id="bankTitle">Word Bank</strong>
+      <button class="btn" id="bankClose">Close</button>
+    </div>
+    <div id="bankContent"></div>
+  </div>
+</div>
+
+<!-- ======= Libraries ======= -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
+<!-- ======= App ======= -->
+<script>
+/* ================== Bilingual UI ================== */
+const UI = {
+  en: {
+    upload:"Upload images",
+    short:"",
+    rules:"Name files exactly 1.jpg or 1.png up to 20.jpg or 20.png. Optional 0.jpg or 0.png for a cover image. You can upload any subset (e.g., only 1, 3, 5).",
+    titlePH:"Story title…",
+    studentPH:"Student name…",
+    emailPH:"your email",
+    print:"Print / Save PDF",
+    send:"Send via Formspree",
+    bank:"Word Bank",
+    close:"Close",
+    lang:"Ελληνικά/English",
+    write:"Write your story here…",
+    preparing:"Preparing pages for PDF…",
+    sent:"Sent! Check your inbox.",
+    fail:"Send failed. Please try again.",
+    needEmail:"Enter your email"
+  },
+  el: {
+    upload:"Μεταφόρτωση εικόνων…",
+    short:"",
+    rules:"Ονόμασε τα αρχεία 1.jpg ή 1.png έως 20.jpg ή 20.png. Προαιρετικά 0.jpg ή 0.png για εξώφυλλο. Μπορείς να ανεβάσεις οποιοδήποτε υποσύνολο (π.χ. μόνο 1, 3, 5).",
+    titlePH:"Τίτλος ιστορίας…",
+    studentPH:"Όνομα μαθητή…",
+    emailPH:"το email σου ",
+    print:"Εκτύπωση / Αποθήκευση PDF",
+    send:"Αποστολή μέσω Formspree",
+    bank:"Λεξιλόγιο",
+    close:"Κλείσιμο",
+    lang:"Ελληνικά/English",
+    write:"Γράψε την ιστορία σου εδώ…",
+    preparing:"Ετοιμασία σελίδων για PDF…",
+    sent:"Εστάλη! Έλεγξε το email σου.",
+    fail:"Η αποστολή απέτυχε. Ξαναπροσπάθησε.",
+    needEmail:"Συμπλήρωσε το email σου"
+  }
+};
+
+const BANK = {
+  en: [
+    {title:"Story starters",items:["Once upon a time…","One day…","Suddenly…","Meanwhile…","Because of this…","In the end…","At that moment…","After a while…"]},
+    {title:"Connectors",items:["first","next","then","afterwards","however","because","although","therefore","finally","in addition"]},
+    {title:"Feelings",items:["excited","worried","curious","brave","relieved","angry","hopeful","confused","proud","tired"]},
+    {title:"Characters",items:["a clever fox","a kind teacher","a brave astronaut","a shy student","a friendly robot","a lost puppy","an angry dragon"]},
+    {title:"Settings",items:["in a quiet village","at the school library","on a snowy mountain","in a deep forest","on a busy street","on a distant planet","at the old castle"]},
+    {title:"Actions",items:["whispered","shouted","raced","explored","built","hid","followed","discovered","helped","celebrated"]},
+    {title:"Time markers",items:["in the morning","at noon","that evening","the next day","a week later","long ago","right now"]},
+    {title:"Dialogue starters",items:["\"Let's try again!\"","\"I have an idea,\" she said.","\"Don't worry,\" he whispered.","\"What if we…?\"","\"Watch out!\"","\"Thank you for helping me.\""]},
+    {title:"Problem & solution",items:["The problem was…","To fix it, we…","At first, it didn't work…","Finally, we solved it by…","We learned that…"]}
+  ],
+  el: [
+    {title:"Αρχές ιστορίας",items:["Μια φορά κι έναν καιρό…","Μια μέρα…","Ξαφνικά…","Εν τω μεταξύ…","Εξαιτίας αυτού…","Στο τέλος…","Εκείνη τη στιγμή…","Μετά από λίγο…"]},
+    {title:"Συνδετικά",items:["αρχικά","στη συνέχεια","μετά","αργότερα","όμως","επειδή","αν και","επομένως","τελικά","επιπλέον"]},
+    {title:"Συναισθήματα",items:["ενθουσιασμένος","ανήσυχος","περίεργος","γενναίος","ανακουφισμένος","θυμωμένος","αισιόδοξος","μπερδεμένος","περήφανος","κουρασμένος"]},
+    {title:"Χαρακτήρες",items:["μια έξυπνη αλεπού","ένας καλός δάσκαλος","ένας γενναίος αστροναύτης","ένας ντροπαλός μαθητής","ένα φιλικό ρομπότ","ένα χαμένο κουτάβι","ένας θυμωμένος δράκος"]},
+    {title:"Τόποι",items:["σε ένα ήσυχο χωριό","στη βιβλιοθήκη του σχολείου","σε ένα χιονισμένο βουνό","σε ένα βαθύ δάσος","σε έναν πολυσύχναστο δρόμο","σε έναν μακρινό πλανήτη","στο παλιό κάστρο"]},
+    {title:"Ενέργειες",items:["ψιθύρισε","φώναξε","έτρεξε","εξερεύνησε","έχτισε","κρύφτηκε","ακολούθησε","ανακάλυψε","βοήθησε","γιορτάσε"]},
+    {title:"Χρονικοί δείκτες",items:["το πρωί","το μεσημέρι","εκείνο το βράδυ","την επόμενη μέρα","μια εβδομάδα μετά","παλιά","τώρα"]},
+    {title:"Εκκίνηση διαλόγου",items:["«Ας προσπαθήσουμε ξανά!»","«Έχω μια ιδέα», είπε.","«Μην ανησυχείς», ψιθύρισε.","«Κι αν …;»","«Πρόσεχε!»","«Σε ευχαριστώ που με βοήθησες.»"]},
+    {title:"Πρόβλημα & λύση",items:["Το πρόβλημα ήταν…","Για να το λύσουμε, …","Στην αρχή δεν δούλεψε…","Τελικά το λύσαμε με…","Μάθαμε ότι…"]}
+  ]
+};
+
+let LANG = 'en';
+
+/* ================== Elements ================== */
+const pagesDiv = document.getElementById('pages');
+const titleInput = document.getElementById('titleInput');
+const studentInput = document.getElementById('studentInput');
+const emailInput = document.getElementById('emailInput');
+const brandThumb = document.getElementById('brandThumb');
+
+const fileInput = document.getElementById('fileInput');
+const browseBtn = document.getElementById('browseBtn');
+const dropzone = document.getElementById('drop');
+const dzShort = document.getElementById('dzShort');
+const dzRules = document.getElementById('dzRules');
+
+const bankBtn = document.getElementById('bankBtn');
+const bankModal = document.getElementById('bankModal');
+const bankTitle = document.getElementById('bankTitle');
+const bankClose = document.getElementById('bankClose');
+const bankContent = document.getElementById('bankContent');
+
+const langBtn = document.getElementById('langBtn');
+const printBtn = document.getElementById('printBtn');
+const sendBtn = document.getElementById('sendBtn');
+
+let activeTA = null;
+const FORMSPREE_URL='https://formspree.io/f/mpwlkjre';
+
+/* ================== Image store ================== */
+const images = new Map(); // number -> objectURL
+
+function getExt(name){ const dot=name.lastIndexOf('.'); return dot<0?'':name.slice(dot+1).toLowerCase(); }
+function getBase(name){ const dot=name.lastIndexOf('.'); return dot<0?name:name.slice(0,dot); }
+
+function buildPages(){
+  pagesDiv.innerHTML='';
+  const keys=[...images.keys()].filter(n=>n>=1 && n<=20).sort((a,b)=>a-b);
+
+  if(keys.length===0){
+    const empty=document.createElement('div');
+    empty.className='page';
+    empty.innerHTML='<div style="display:flex;align-items:center;justify-content:center;background:#0c0f15;border-radius:8px;min-height:240px;text-align:center;padding:16px">'+UI[LANG].short+'</div><textarea placeholder="'+UI[LANG].write+'"></textarea><div class="print-text"></div>';
+    pagesDiv.appendChild(empty);
+    return;
+  }
+  keys.forEach(n=>{
+    const page=document.createElement('div'); page.className='page'; page.dataset.page=n;
+    const img=document.createElement('img'); img.src=images.get(n); img.alt='Page '+n; img.draggable=false;
+    const ta=document.createElement('textarea'); ta.placeholder=UI[LANG].write; ta.addEventListener('focus',()=>activeTA=ta);
+    const pt=document.createElement('div'); pt.className='print-text';
+    page.appendChild(img); page.appendChild(ta); page.appendChild(pt);
+    pagesDiv.appendChild(page);
+  });
+}
+
+function handleFiles(fileList){
+  const files = Array.from(fileList);
+  files.forEach(f=>{
+    const ext=getExt(f.name);
+    if(!(ext==='jpg'||ext==='jpeg'||ext==='png')) return;
+    const base=getBase(f.name);
+    const n=Number(base);
+    if(!Number.isInteger(n)) return;
+    if(n<0||n>20) return;
+    const url=URL.createObjectURL(f);
+    if(n===0){ brandThumb.src=url; brandThumb.style.display='block'; }
+    else { images.set(n,url); }
+  });
+  buildPages();
+}
+
+/* ================== UI wiring ================== */
+browseBtn.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', (e)=> handleFiles(e.target.files));
+
+['dragenter','dragover'].forEach(evt=>dropzone.addEventListener(evt,e=>{
+  e.preventDefault();e.stopPropagation();dropzone.classList.add('drag');
+}));
+['dragleave','drop'].forEach(evt=>dropzone.addEventListener(evt,e=>{
+  e.preventDefault();e.stopPropagation();dropzone.classList.remove('drag');
+}));
+dropzone.addEventListener('drop', e=> handleFiles(e.dataTransfer.files) );
+
+/* ================== Word bank ================== */
+bankBtn.onclick=()=>{
+  bankContent.innerHTML='';
+  (BANK[LANG]||[]).forEach(group=>{
+    const h=document.createElement('div'); h.style.margin='6px 0'; h.innerHTML='<strong>'+group.title+'</strong>';
+    const chips=document.createElement('div'); chips.className='chips';
+    group.items.forEach(w=>{
+      const c=document.createElement('span'); c.className='chip'; c.textContent=w;
+      c.onclick=()=>{
+        const ta=activeTA || document.querySelector('textarea'); if(!ta) return;
+        const s=ta.selectionStart,e=ta.selectionEnd;
+        const pre=ta.value.slice(0,s), post=ta.value.slice(e);
+        const needsSpaceBefore = pre && !pre.endsWith(' ');
+        const needsSpaceAfter  = post && !post.startsWith(' ');
+        const insert=(needsSpaceBefore?' ':'')+w+(needsSpaceAfter?' ':'');
+        ta.value = pre + insert + post;
+        ta.focus(); ta.selectionStart=ta.selectionEnd=(pre+insert).length;
+      };
+      chips.appendChild(c);
+    });
+    bankContent.appendChild(h); bankContent.appendChild(chips);
+  });
+  bankTitle.textContent=UI[LANG].bank; bankClose.textContent=UI[LANG].close;
+  bankModal.style.display='flex';
+};
+bankClose.onclick=()=>bankModal.style.display='none';
+bankModal.addEventListener('click',e=>{ if(e.target===bankModal) bankModal.style.display='none'; });
+
+/* ================== Language ================== */
+function applyLang(){
+  browseBtn.textContent = UI[LANG].upload;
+  dzShort.textContent = UI[LANG].short;
+  dzRules.textContent = '✅ '+UI[LANG].rules;
+  titleInput.placeholder = UI[LANG].titlePH;
+  studentInput.placeholder = UI[LANG].studentPH;
+  emailInput.placeholder = UI[LANG].emailPH;
+  printBtn.textContent = UI[LANG].print;
+  sendBtn.textContent = UI[LANG].send;
+  bankBtn.textContent = UI[LANG].bank;
+  langBtn.textContent = UI[LANG].lang;
+  document.querySelectorAll('textarea').forEach(ta=> ta.placeholder=UI[LANG].write);
+}
+langBtn.addEventListener('click', ()=>{ LANG=(LANG==='en'?'el':'en'); applyLang(); });
+
+/* ================== Print / PDF ================== */
+function escapeHtml(s){ return s.replace(/[&<>"']/g,m=>({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;' }[m])); }
+function preparePrint(){
+  // copy text to print containers
+  document.querySelectorAll('.page').forEach(page=>{
+    const ta=page.querySelector('textarea'); const pt=page.querySelector('.print-text');
+    pt.textContent = ta ? ta.value : '';
+  });
+  // title page with optional cover
+  const holder=document.getElementById('printTitlePage');
+  const title=(titleInput.value||'').trim() || 'My Storybook';
+  const student=(studentInput.value||'').trim() || '';
+  const cover=brandThumb && brandThumb.src ? '<img class="thumb" src="'+brandThumb.src+'" alt="Cover">' : '';
+  holder.innerHTML = cover+'<div><h1>'+escapeHtml(title)+'</h1>'+(student?'<h2>'+escapeHtml(student)+'</h2>':'')+'</div>';
+  holder.style.display='grid';
+}
+
+printBtn.onclick=()=>{ preparePrint(); window.print(); };
+if('onbeforeprint' in window){ window.addEventListener('beforeprint', preparePrint); }
+
+/* Build a PDF from the visible DOM */
+async function makePDFBlob(){
+  preparePrint();
+  const { jsPDF } = window.jspdf;
+  const pdf=new jsPDF({orientation:'landscape', unit:'pt', format:'a4'});
+  const pageW=pdf.internal.pageSize.getWidth();
+  const pageH=pdf.internal.pageSize.getHeight();
+
+  // Title page
+  const titleEl=document.getElementById('printTitlePage');
+  const titleCanvas=await html2canvas(titleEl, {backgroundColor:'#ffffff', scale:2});
+  pdf.addImage(titleCanvas.toDataURL('image/jpeg',0.95),'JPEG',0,0,pageW,pageH);
+
+  // Content pages
+  const pagesEls=[...document.querySelectorAll('.page')];
+  for(let i=0;i<pagesEls.length;i++){
+    pdf.addPage('a4','landscape');
+    const el=pagesEls[i];
+    const canvas=await html2canvas(el, {backgroundColor:'#ffffff', scale:2});
+    const data=canvas.toDataURL('image/jpeg', 0.95);
+    pdf.addImage(data,'JPEG',0,0,pageW,pageH);
+  }
+  return pdf.output('blob');
+}
+
+/* ================== Send via Formspree ================== */
+function slugify(s){ return (s||'storybook').replace(/[^A-Za-z0-9_-]+/g,'_'); }
+
+async function sendPDF(){
+  try{
+    const email=(emailInput.value||'').trim();
+    if(!email){ alert(UI[LANG].needEmail); emailInput.focus(); return; }
+
+    // Make the PDF
+    alert(UI[LANG].preparing);
+    const blob=await makePDFBlob();
+    const title=(titleInput.value||'My Storybook').trim();
+    const student=(studentInput.value||'').trim();
+
+    // Build text body (title + student + per-page text)
+    const parts=[]; if(title) parts.push('Title: '+title); if(student) parts.push('Student: '+student);
+    document.querySelectorAll('.page').forEach((p,i)=>{
+      const txt=p.querySelector('textarea')?.value || '';
+      parts.push('Page ' + (i+1) + ':\n' + txt);
+    });
+
+    const fd=new FormData();
+    fd.append('email', email); // student email
+    fd.append('message', parts.join('\n\n'));
+    fd.append('attachment', new File([blob], slugify(title)+'.pdf', {type:'application/pdf'}));
+
+    const res=await fetch(FORMSPREE_URL, { method:'POST', body:fd, headers:{ 'Accept':'application/json' }});
+    if(res.ok){ alert(UI[LANG].sent); } else { alert(UI[LANG].fail); }
+  }catch(err){
+    console.error(err);
+    alert(UI[LANG].fail);
+  }
+}
+sendBtn.addEventListener('click', sendPDF);
+
+/* ================== Init ================== */
+(function init(){
+  applyLang();
+  // initial page (blank layout cue)
+  buildPages();
+})();
+</script>
+</body>
+</html>
